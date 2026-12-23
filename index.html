@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Электролиз — Интерактивный тренажёр (VBE 12 класс)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      margin: 0;
+    }
+    .thin-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .thin-scroll::-webkit-scrollbar-track { background: transparent; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+
+    /* Smooth animations */
+    @keyframes floatUp {
+      0% { transform: translateY(0) scale(0.8); opacity: 0.95; }
+      100% { transform: translateY(-70px) scale(1.25); opacity: 0; }
+    }
+    .bubble { animation: floatUp 1.4s infinite ease-in; }
+    .bubble-delay-1 { animation-delay: 0.3s; }
+    .bubble-delay-2 { animation-delay: 0.65s; }
+    .bubble-delay-3 { animation-delay: 1.0s; }
+
+    @keyframes electronFlow {
+      0% { stroke-dashoffset: 36; }
+      100% { stroke-dashoffset: 0; }
+    }
+    .e-wire {
+      stroke-dasharray: 8 10;
+      animation: electronFlow 0.9s linear infinite;
+    }
+
+    @keyframes pulseDischarge {
+      0%, 100% { transform: scale(1); opacity: 0.3; }
+      50% { transform: scale(1.35); opacity: 0.85; }
+    }
+    .discharge-glow {
+      transform-origin: center;
+      animation: pulseDischarge 1.1s ease-in-out infinite;
+    }
+
+    @keyframes moveToCathode {
+      from { transform: translate(var(--sx), var(--sy)); }
+      to { transform: translate(var(--tx), var(--ty)); }
+    }
+    @keyframes moveToAnode {
+      from { transform: translate(var(--sx), var(--sy)); }
+      to { transform: translate(var(--tx), var(--ty)); }
+    }
+    .ion-move-c { animation: moveToCathode 1.2s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .ion-move-a { animation: moveToAnode 1.2s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    @keyframes ionDischarge {
+      0% { transform: translate(var(--tx), var(--ty)) scale(1); opacity: 1; }
+      55% { transform: translate(var(--tx), var(--ty)) scale(1.2); opacity: 0.7; }
+      100% { transform: translate(var(--dx), var(--ty)) scale(0.15); opacity: 0; }
+    }
+    .ion-discharge { animation: ionDischarge 1.6s ease-in-out infinite; }
+
+    @keyframes driftSlow {
+      0%, 100% { transform: translate(var(--sx), var(--sy)); }
+      50% { transform: translate(calc(var(--sx) + 6px), calc(var(--sy) - 5px)); }
+    }
+    .ion-drift { animation: driftSlow 2.6s ease-in-out infinite; }
+
+    @keyframes eToCathode {
+      0% { cx: 285; cy: 28; opacity: 1; }
+      50% { cx: 180; cy: 28; opacity: 1; }
+      100% { cx: 180; cy: 130; opacity: 0; }
+    }
+    @keyframes eFromAnode {
+      0% { cx: 460; cy: 130; opacity: 0; }
+      20% { cx: 460; cy: 110; opacity: 1; }
+      60% { cx: 460; cy: 28; opacity: 1; }
+      100% { cx: 355; cy: 28; opacity: 0; }
+    }
+    .e-dot-c { animation: eToCathode 1.5s linear infinite; }
+    .e-dot-a { animation: eFromAnode 1.5s linear infinite; }
+
+    .ion-node {
+      transition: transform 1.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+    }
+    .fade-in { animation: fadeIn 0.25s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex flex-col bg-slate-50 text-slate-900">
+
+  <!-- TOP BAR -->
+  <header class="shrink-0 bg-white border-b border-slate-200 px-5 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm z-20">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center font-extrabold text-base shadow-sm">
+        e⁻
+      </div>
+      <div>
+        <h1 class="text-base md:text-lg font-extrabold leading-tight text-slate-900">Электролиз: тренажёр к VBE</h1>
+        <p class="text-xs md:text-sm text-slate-500 leading-tight">12 класс • Расплавы, растворы, полуреакции</p>
+      </div>
+    </div>
+
+    <nav class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200" id="main-tabs">
+      <button data-tab="theory" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all bg-white text-blue-700 shadow-sm">
+        1. Теория
+      </button>
+      <button data-tab="learn" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-600 hover:text-slate-900">
+        2. Обучение
+      </button>
+      <button data-tab="practice" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-600 hover:text-slate-900">
+        3. Практикум
+      </button>
+      <button data-tab="test" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-600 hover:text-slate-900">
+        4. Тест (VBE)
+      </button>
+    </nav>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="flex-1 min-h-0 overflow-hidden p-3 md:p-4 max-w-[1680px] w-full mx-auto">
+
+    <!-- ==================== TAB 1: THEORY ==================== -->
+    <section id="tab-theory" class="tab-panel h-full grid grid-cols-1 lg:grid-cols-12 gap-4 fade-in">
+      <!-- Cathode -->
+      <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col min-h-0 overflow-y-auto thin-scroll">
+        <div class="flex items-center justify-between mb-3 pb-2.5 border-b border-slate-100">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 font-extrabold flex items-center justify-center text-base">−</span>
+            <div>
+              <h2 class="text-base font-extrabold text-slate-900">КАТОД (восстановление)</h2>
+              <p class="text-xs text-slate-500">Присоединение e⁻: к катоду идут катионы</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-3 text-sm">
+          <div class="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200">
+            <div class="flex items-center justify-between font-bold text-rose-900 mb-1">
+              <span>1. Активные металлы (Li⁺ … Al³⁺)</span>
+              <span class="text-xs bg-white px-2.5 py-0.5 rounded-full border border-rose-200">Выделяется H₂</span>
+            </div>
+            <p class="text-slate-700 mb-2">В растворе восстанавливается <strong>вода</strong>:</p>
+            <div class="font-mono text-sm font-bold bg-white px-3 py-2 rounded-lg border border-rose-100 text-slate-900">
+              2H₂O + 2e⁻ → H₂↑ + 2OH⁻ <span class="text-emerald-700 font-sans ml-1">(щелочная)</span>
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200">
+            <div class="flex items-center justify-between font-bold text-amber-900 mb-1">
+              <span>2. Средней активности (Mn²⁺ … Pb²⁺)</span>
+              <span class="text-xs bg-white px-2.5 py-0.5 rounded-full border border-amber-200">Me и/или H₂</span>
+            </div>
+            <p class="text-slate-700 mb-2">Часто идут параллельно оба процесса:</p>
+            <div class="font-mono text-sm font-bold bg-white px-3 py-2 rounded-lg border border-amber-100 text-slate-900">
+              Meⁿ⁺ + ne⁻ → Me↓ &nbsp;|&nbsp; 2H₂O + 2e⁻ → H₂↑ + 2OH⁻
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
+            <div class="flex items-center justify-between font-bold text-emerald-900 mb-1">
+              <span>3. Малоактивные (Cu²⁺ … Au³⁺)</span>
+              <span class="text-xs bg-white px-2.5 py-0.5 rounded-full border border-emerald-200">Выделяется Me</span>
+            </div>
+            <p class="text-slate-700 mb-2">Восстанавливаются <strong>только катионы металла</strong>:</p>
+            <div class="font-mono text-sm font-bold bg-white px-3 py-2 rounded-lg border border-emerald-100 text-slate-900">
+              Cu²⁺ + 2e⁻ → Cu↓ &nbsp;|&nbsp; Ag⁺ + e⁻ → Ag↓
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200">
+            <div class="flex items-center justify-between font-bold text-indigo-900 mb-1">
+              <span>4. Растворы кислот (H⁺)</span>
+              <span class="text-xs bg-white px-2.5 py-0.5 rounded-full border border-indigo-200">Выделяется H₂</span>
+            </div>
+            <div class="font-mono text-sm font-bold bg-white px-3 py-2 rounded-lg border border-indigo-100 text-slate-900">
+              2H⁺ + 2e⁻ → H₂↑
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Anode -->
+      <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col min-h-0 overflow-y-auto thin-scroll">
+        <div class="flex items-center justify-between mb-3 pb-2.5 border-b border-slate-100">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-lg bg-red-100 text-red-700 font-extrabold flex items-center justify-center text-base">+</span>
+            <div>
+              <h2 class="text-base font-extrabold text-slate-900">АНОД (окисление)</h2>
+              <p class="text-xs text-slate-500">Отдача e⁻: к аноду идут анионы</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-3 text-sm">
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="font-bold text-slate-900 mb-2">Инертный анод (C, Pt)</div>
+            <div class="space-y-2.5">
+              <div class="bg-white p-3 rounded-lg border border-emerald-200">
+                <p class="font-bold text-emerald-900 mb-1">Бескислородные (кроме F⁻):</p>
+                <p class="text-slate-600 mb-1"><strong>S²⁻ &gt; I⁻ &gt; Br⁻ &gt; Cl⁻</strong></p>
+                <div class="font-mono text-sm font-bold text-slate-900">2Cl⁻ − 2e⁻ → Cl₂↑</div>
+              </div>
+              <div class="bg-white p-3 rounded-lg border border-amber-200">
+                <p class="font-bold text-amber-900 mb-1">Кислородсодержащие и F⁻:</p>
+                <p class="text-slate-600 mb-1">SO₄²⁻, NO₃⁻, PO₄³⁻, F⁻ не окисляются. Окисляется H₂O:</p>
+                <div class="font-mono text-sm font-bold text-slate-900">2H₂O − 4e⁻ → O₂↑ + 4H⁺</div>
+              </div>
+              <div class="bg-white p-3 rounded-lg border border-blue-200">
+                <p class="font-bold text-blue-900 mb-1">Щёлочи (OH⁻):</p>
+                <div class="font-mono text-sm font-bold text-slate-900">4OH⁻ − 4e⁻ → O₂↑ + 2H₂O</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-orange-50 border border-orange-200">
+            <div class="font-bold text-orange-900 mb-1">Активный анод (Cu, Ag, Zn)</div>
+            <p class="text-slate-700 mb-2">Окисляется сам металл анода (растворяется):</p>
+            <div class="font-mono text-sm font-bold bg-white px-3 py-2 rounded-lg border border-orange-100 text-slate-900">
+              Cu⁰ − 2e⁻ → Cu²⁺
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Comparison -->
+      <div class="lg:col-span-3 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col min-h-0 overflow-y-auto thin-scroll">
+        <h2 class="text-base font-extrabold text-slate-900 mb-3 pb-2.5 border-b border-slate-100">Расплав vs Раствор</h2>
+        <div class="space-y-4 text-sm">
+          <div class="p-3.5 rounded-xl bg-orange-50/70 border border-orange-200">
+            <div class="font-extrabold text-orange-900 mb-1">🔥 Расплав</div>
+            <p class="text-slate-700 mb-2"><strong>Воды нет!</strong> Диссоциирует только сам электролит.</p>
+            <div class="space-y-1.5 text-xs font-semibold text-slate-800">
+              <div class="bg-white rounded-lg px-2.5 py-1.5 border border-orange-100">1. Вещество (тв.)</div>
+              <div class="bg-white rounded-lg px-2.5 py-1.5 border border-orange-100">2. Плавление и диссоциация</div>
+              <div class="bg-white rounded-lg px-2.5 py-1.5 border border-orange-100">3. Движение ионов</div>
+              <div class="bg-white rounded-lg px-2.5 py-1.5 border border-orange-100 text-orange-900">4. Разрядка (Me + неметалл)</div>
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-sky-50/70 border border-sky-200">
+            <div class="font-extrabold text-sky-900 mb-1">💧 Раствор</div>
+            <p class="text-slate-700 mb-2"><strong>Есть H₂O!</strong> Возможна конкуренция воды.</p>
+            <div class="space-y-1.5 text-xs font-semibold text-slate-800">
+              <div class="bg-white rounded-lg px-2.5 py-1.5 border border-sky-100">1. Вещество + H₂O</div>
+              <div class="bg-white rounded-lg px-2.5 py-1.5 border border-sky-100">2. Растворение и диссоциация</div>
+              <div class="bg-white rounded-lg px-2.5 py-1.5 border border-sky-100">3. Движение ионов</div>
+              <div class="bg-white rounded-lg px-2.5 py-1.5 border border-sky-100 text-sky-900">4. Разрядка (по правилам VBE)</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: LEARN ==================== -->
+    <section id="tab-learn" class="tab-panel hidden h-full flex flex-col gap-3 fade-in">
+      <!-- Controls -->
+      <div class="shrink-0 bg-white rounded-2xl border border-slate-200 shadow-sm px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200">
+            <button id="learn-mode-melt" class="learn-mode-btn px-3.5 py-1.5 rounded-lg text-sm font-bold transition bg-white text-orange-700 shadow-sm">🔥 Расплав</button>
+            <button id="learn-mode-sol" class="learn-mode-btn px-3.5 py-1.5 rounded-lg text-sm font-bold transition text-slate-600 hover:text-slate-900">💧 Раствор</button>
+          </div>
+          <div id="learn-examples" class="flex flex-wrap items-center gap-1.5"></div>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button id="stage-prev" class="px-3 py-1.5 rounded-lg text-sm font-bold border border-slate-200 bg-white hover:bg-slate-50 text-slate-700">← Назад</button>
+          <button id="stage-next" class="px-4 py-1.5 rounded-lg text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm">Далее →</button>
+          <button id="stage-auto" class="px-3 py-1.5 rounded-lg text-sm font-bold border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700">▶ Авто</button>
+          <button id="stage-reset" class="px-3 py-1.5 rounded-lg text-sm font-bold border border-slate-200 bg-white hover:bg-slate-50 text-slate-600">↺</button>
+        </div>
+      </div>
+
+      <!-- Stage Chain -->
+      <div class="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-2" id="stage-chain"></div>
+
+      <!-- Split View -->
+      <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <!-- SVG Cell -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-3 flex flex-col min-h-0">
+          <div class="flex items-center justify-between mb-1.5 px-1">
+            <span id="cell-title" class="text-sm font-extrabold text-slate-900">Электролизёр</span>
+            <span id="cell-electrode-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700"></span>
+          </div>
+          <div class="flex-1 min-h-0 flex items-center justify-center bg-slate-50/70 rounded-xl border border-slate-100 overflow-hidden">
+            <svg id="cell-svg" viewBox="0 0 640 340" class="w-full h-full max-h-[380px]">
+              <!-- Wires -->
+              <path d="M180 65 L180 28 L285 28" fill="none" stroke="#334155" stroke-width="3.5" />
+              <path d="M355 28 L460 28 L460 65" fill="none" stroke="#334155" stroke-width="3.5" />
+              <!-- Animated electron dots (shown on stage 4) -->
+              <g id="svg-electrons" class="hidden">
+                <circle r="6" fill="#2563eb" class="e-dot-c" />
+                <circle r="6" fill="#2563eb" class="e-dot-c" style="animation-delay:0.75s" />
+                <circle r="6" fill="#dc2626" class="e-dot-a" />
+                <circle r="6" fill="#dc2626" class="e-dot-a" style="animation-delay:0.75s" />
+                <text x="232" y="18" text-anchor="middle" fill="#2563eb" font-size="11" font-weight="800">e⁻ → к катоду</text>
+                <text x="410" y="18" text-anchor="middle" fill="#dc2626" font-size="11" font-weight="800">e⁻ → от анода</text>
+              </g>
+              <!-- Battery -->
+              <rect x="285" y="10" width="70" height="34" rx="8" fill="#0f172a" />
+              <text x="302" y="33" fill="#60a5fa" font-size="18" font-weight="800">−</text>
+              <text x="328" y="33" fill="#f87171" font-size="18" font-weight="800">+</text>
+
+              <!-- Beaker -->
+              <rect x="95" y="100" width="450" height="205" rx="20" fill="#e0f2fe" fill-opacity="0.7" stroke="#94a3b8" stroke-width="3" id="svg-liquid" />
+              <line x1="98" y1="120" x2="542" y2="120" stroke="#7dd3fc" stroke-width="2.5" id="svg-surface" />
+
+              <!-- Electrodes -->
+              <rect x="158" y="65" width="44" height="200" rx="6" fill="#475569" id="svg-cathode" />
+              <text x="180" y="92" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="800">K (−)</text>
+
+              <rect x="438" y="65" width="44" height="200" rx="6" fill="#475569" id="svg-anode" />
+              <text x="460" y="92" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="800">A (+)</text>
+
+              <!-- Dynamic layers -->
+              <g id="svg-water"></g>
+              <g id="svg-effects"></g>
+              <g id="svg-ions"></g>
+
+              <text x="320" y="328" text-anchor="middle" fill="#475569" font-size="13" font-weight="600" id="svg-caption"></text>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Step-by-step Revealed Info Cards -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col gap-3 min-h-0 overflow-y-auto thin-scroll">
+          <div class="p-3.5 rounded-xl bg-blue-50/80 border border-blue-200">
+            <div class="text-xs font-extrabold uppercase tracking-wide text-blue-700 mb-1" id="info-stage-label">Стадия 1</div>
+            <p class="text-sm font-medium text-slate-900 leading-snug" id="info-stage-desc"></p>
+          </div>
+
+          <!-- Dissociation (revealed stage >= 1) -->
+          <div id="card-dissociation" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 transition-all">
+            <div class="text-xs font-bold text-slate-500 uppercase mb-1">Диссоциация</div>
+            <div id="info-dissociation" class="font-mono text-sm md:text-base font-bold text-slate-900"></div>
+          </div>
+
+          <!-- Cathode (revealed stage >= 3) -->
+          <div id="card-cathode" class="p-3.5 rounded-xl bg-blue-50/40 border border-blue-200 transition-all">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-extrabold text-blue-800 uppercase">Катод (−) • Восстановление</span>
+              <span id="info-cathode-prod" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-white text-blue-700 border border-blue-200"></span>
+            </div>
+            <div id="info-cathode-eq" class="font-mono text-sm md:text-base font-bold text-slate-900"></div>
+          </div>
+
+          <!-- Anode (revealed stage >= 3) -->
+          <div id="card-anode" class="p-3.5 rounded-xl bg-red-50/40 border border-red-200 transition-all">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-extrabold text-red-800 uppercase">Анод (+) • Окисление</span>
+              <span id="info-anode-prod" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-white text-red-700 border border-red-200"></span>
+            </div>
+            <div id="info-anode-eq" class="font-mono text-sm md:text-base font-bold text-slate-900"></div>
+          </div>
+
+          <!-- Total (revealed stage >= 3) -->
+          <div id="card-total" class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 transition-all">
+            <div class="text-xs font-extrabold text-emerald-800 uppercase mb-1">Суммарное уравнение</div>
+            <div id="info-total-eq" class="font-mono text-sm md:text-base font-extrabold text-emerald-950"></div>
+            <div id="info-note" class="text-xs font-medium text-emerald-800 mt-1"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: PRACTICE ==================== -->
+    <section id="tab-practice" class="tab-panel hidden h-full grid grid-cols-1 lg:grid-cols-12 gap-4 fade-in">
+      <!-- Left: Mini Live Experiment -->
+      <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col gap-3 min-h-0 overflow-y-auto thin-scroll">
+        <div>
+          <label class="block text-xs font-extrabold uppercase text-slate-500 mb-1">Выберите задачу (опыт)</label>
+          <select id="prac-select" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+        </div>
+
+        <div class="flex gap-2 text-xs font-bold">
+          <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700" id="prac-env"></span>
+          <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700" id="prac-elec"></span>
+        </div>
+
+        <!-- Mini Visual Cell -->
+        <div class="flex-1 min-h-[200px] bg-slate-50 rounded-xl border border-slate-200 p-2 flex flex-col items-center justify-center">
+          <svg id="prac-svg" viewBox="0 0 420 220" class="w-full h-full max-h-[230px]">
+            <path d="M110 45 L110 20 L185 20" fill="none" stroke="#334155" stroke-width="3" />
+            <path d="M235 20 L310 20 L310 45" fill="none" stroke="#334155" stroke-width="3" />
+            <rect x="185" y="8" width="50" height="24" rx="6" fill="#0f172a" />
+            <text x="197" y="25" fill="#60a5fa" font-size="14" font-weight="800">−</text>
+            <text x="218" y="25" fill="#f87171" font-size="14" font-weight="800">+</text>
+
+            <rect x="55" y="70" width="310" height="135" rx="14" fill="#e0f2fe" stroke="#94a3b8" stroke-width="2.5" id="prac-liquid" />
+            <rect x="95" y="45" width="30" height="135" rx="5" fill="#475569" id="prac-cathode-el" />
+            <text x="110" y="65" text-anchor="middle" fill="#fff" font-size="11" font-weight="800">K(−)</text>
+            <rect x="295" y="45" width="30" height="135" rx="5" fill="#475569" id="prac-anode-el" />
+            <text x="310" y="65" text-anchor="middle" fill="#fff" font-size="11" font-weight="800">A(+)</text>
+
+            <g id="prac-svg-effects"></g>
+            <g id="prac-svg-ions"></g>
+          </svg>
+          <button id="prac-run-btn" class="mt-2 px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition">
+            ⚡ Запустить наблюдение
+          </button>
+        </div>
+
+        <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 text-sm">
+          <button id="prac-hint-btn" class="text-xs font-bold text-indigo-700 hover:text-indigo-900 underline">Показать подсказку (правило VBE)</button>
+          <p id="prac-hint" class="text-indigo-900 text-xs font-medium hidden mt-1"></p>
+        </div>
+      </div>
+
+      <!-- Right: Analysis & Check -->
+      <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col gap-3 min-h-0 overflow-y-auto thin-scroll">
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="text-sm font-bold text-slate-900 mb-2">1. Какие частицы присутствуют в системе?</div>
+          <div id="prac-particles" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="p-3.5 rounded-xl bg-blue-50/50 border border-blue-200">
+            <label class="block text-sm font-bold text-blue-900 mb-1.5">2а. Полуреакция на катоде (−)</label>
+            <select id="prac-cathode" class="w-full rounded-lg border border-blue-200 bg-white px-3 py-2 text-sm font-mono font-bold text-slate-800"></select>
+          </div>
+          <div class="p-3.5 rounded-xl bg-red-50/50 border border-red-200">
+            <label class="block text-sm font-bold text-red-900 mb-1.5">2б. Полуреакция на аноде (+)</label>
+            <select id="prac-anode" class="w-full rounded-lg border border-red-200 bg-white px-3 py-2 text-sm font-mono font-bold text-slate-800"></select>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="text-sm font-bold text-slate-900 mb-2">3. Выберите верное суммарное уравнение:</div>
+          <div id="prac-equations" class="space-y-2"></div>
+        </div>
+
+        <div class="flex gap-2 mt-auto pt-1">
+          <button id="prac-check-btn" class="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-sm">Проверить решение</button>
+          <button id="prac-reset-btn" class="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-bold">Сброс</button>
+        </div>
+
+        <div id="prac-feedback" class="hidden p-3.5 rounded-xl border text-sm font-medium"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: TEST (VBE) ==================== -->
+    <section id="tab-test" class="tab-panel hidden h-full flex flex-col gap-3 fade-in">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex-1 flex flex-col min-h-0 max-w-4xl w-full mx-auto overflow-y-auto thin-scroll">
+        <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-100">
+          <div>
+            <h2 class="text-base md:text-lg font-extrabold text-slate-900">Тест: суть электролиза</h2>
+            <p class="text-sm text-slate-500" id="test-progress-text">Вопрос 1 из 10</p>
+          </div>
+          <span class="px-3.5 py-1.5 rounded-full bg-blue-50 text-blue-700 text-sm font-extrabold border border-blue-200" id="test-score-badge">Баллы: 0</span>
+        </div>
+
+        <div id="test-question-view" class="flex-1 flex flex-col gap-4">
+          <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+            <div id="test-progress-bar" class="bg-blue-600 h-full transition-all duration-300" style="width: 12%"></div>
+          </div>
+
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+            <span id="test-q-tag" class="inline-block text-xs font-bold uppercase tracking-wide px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600 mb-2"></span>
+            <h3 id="test-q-text" class="text-base md:text-lg font-bold text-slate-900 leading-snug"></h3>
+          </div>
+
+          <div id="test-options" class="grid grid-cols-1 gap-2.5"></div>
+
+          <div id="test-explanation" class="hidden p-4 rounded-xl text-sm border font-medium"></div>
+
+          <div class="mt-auto pt-2 flex justify-end gap-2">
+            <button id="test-check-multi-btn" class="hidden px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm">Проверить</button>
+            <button id="test-next-btn" class="hidden px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-sm">Следующий вопрос →</button>
+          </div>
+        </div>
+
+        <div id="test-result-view" class="hidden flex-1 flex flex-col items-center justify-center text-center gap-3 py-6">
+          <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center text-3xl font-extrabold shadow-md" id="test-final-score">8/8</div>
+          <h3 class="text-xl font-extrabold text-slate-900" id="test-final-title">Отличный результат!</h3>
+          <p class="text-sm text-slate-600 max-w-md" id="test-final-desc"></p>
+          <button id="test-restart-btn" class="mt-2 px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-sm">Пройти заново</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // ===================== DATA =====================
+    const LEARN_DATA = {
+      melt: [
+        {
+          id: 'melt_nacl', label: 'NaCl (расплав)', title: 'Электролиз расплава NaCl',
+          electrodes: 'Инертные (C)', liquidColor: '#fed7aa', surfaceColor: '#fdba74', isMelt: true,
+          dissociation: 'NaCl (ж) → Na⁺ + Cl⁻',
+          cathodeProd: 'Na (металл)', cathodeEq: '2Na⁺ + 2e⁻ → 2Na⁰↓',
+          anodeProd: 'Cl₂ (газ)', anodeEq: '2Cl⁻ − 2e⁻ → Cl₂↑',
+          totalEq: '2NaCl → 2Na + Cl₂↑', note: 'Воды нет, восстанавливаются ионы Na⁺. Na и Cl₂ разделяют перегородкой, иначе они снова прореагируют.',
+          cationLabel: 'Na⁺', anionLabel: 'Cl⁻', cathodeEffect: 'metal', anodeEffect: 'gas',
+          stages: [
+            'Исходное вещество: твёрдый кристаллический хлорид натрия NaCl.',
+            'Плавление и диссоциация: при нагревании решётка разрушается на свободные ионы Na⁺ и Cl⁻.',
+            'Движение ионов: катионы Na⁺ идут к катоду (−), анионы Cl⁻ — к аноду (+).',
+            'Разрядка: на катоде оседает Na, на аноде выделяется хлор Cl₂↑.'
+          ]
+        },
+        {
+          id: 'melt_al2o3', label: 'Al₂O₃ (расплав)', title: 'Получение алюминия: Al₂O₃ в расплаве криолита (≈950 °C)',
+          electrodes: 'Графитовые (C)', liquidColor: '#fde68a', surfaceColor: '#fcd34d', isMelt: true,
+          dissociation: 'Al₂O₃ → 2Al³⁺ + 3O²⁻',
+          cathodeProd: 'Al (жидкий)', cathodeEq: '4Al³⁺ + 12e⁻ → 4Al⁰',
+          anodeProd: 'O₂, затем CO₂', anodeEq: '6O²⁻ − 12e⁻ → 3O₂↑;  C + O₂ → CO₂↑',
+          totalEq: '2Al₂O₃ → 4Al + 3O₂↑', note: 'Угольные аноды сгорают в кислороде, их заменяют. С учётом этого: 2Al₂O₃ + 3C → 4Al + 3CO₂↑.',
+          cationLabel: 'Al³⁺', anionLabel: 'O²⁻', cathodeEffect: 'metal', anodeEffect: 'gas',
+          stages: [
+            'Исходное вещество: Al₂O₃ в расплаве криолита Na₃AlF₆.',
+            'Плавление и диссоциация: образуются свободные ионы Al³⁺ и O²⁻.',
+            'Движение ионов: Al³⁺ к катоду (−), O²⁻ к аноду (+).',
+            'Разрядка: жидкий Al собирается на дне, кислород сжигает угольные аноды, выходит CO₂↑.'
+          ]
+        }
+      ],
+      sol: [
+        {
+          id: 'sol_nacl', label: 'NaCl (раствор)', title: 'Электролиз водного раствора NaCl',
+          electrodes: 'Инертные (C)', liquidColor: '#e0f2fe', surfaceColor: '#7dd3fc', isMelt: false,
+          cathodeDischargesWater: true, anodeDischargesWater: false,
+          dissociation: 'NaCl → Na⁺ + Cl⁻  (+ H₂O)',
+          cathodeProd: 'H₂↑ и OH⁻', cathodeEq: '2H₂O + 2e⁻ → H₂↑ + 2OH⁻',
+          anodeProd: 'Cl₂↑', anodeEq: '2Cl⁻ − 2e⁻ → Cl₂↑',
+          totalEq: '2NaCl + 2H₂O → H₂↑ + Cl₂↑ + 2NaOH', note: 'У катода среда щелочная. Без мембраны Cl₂ реагирует с NaOH: Cl₂ + 2NaOH → NaCl + NaClO + H₂O.',
+          cationLabel: 'Na⁺', anionLabel: 'Cl⁻', cathodeEffect: 'gas', anodeEffect: 'gas',
+          stages: [
+            'Исходное вещество: соль NaCl и вода H₂O (молекулы воды видны в сосуде).',
+            'Растворение и диссоциация: образуются ионы Na⁺ и Cl⁻ в окружении молекул H₂O.',
+            'Движение ионов: Na⁺ к катоду (−), Cl⁻ к аноду (+), но у катода есть H₂O.',
+            'Разрядка: вместо Na⁺ восстанавливается H₂O → H₂↑; на аноде окисляется Cl⁻ → Cl₂↑.'
+          ]
+        },
+        {
+          id: 'sol_cuso4_inert', label: 'CuSO₄ (инертн.)', title: 'Электролиз раствора CuSO₄ (инертные электроды)',
+          electrodes: 'Инертные (C, Pt)', liquidColor: '#bae6fd', surfaceColor: '#38bdf8', isMelt: false,
+          cathodeDischargesWater: false, anodeDischargesWater: true,
+          dissociation: 'CuSO₄ → Cu²⁺ + SO₄²⁻  (+ H₂O)',
+          cathodeProd: 'Cu↓', cathodeEq: '2Cu²⁺ + 4e⁻ → 2Cu↓',
+          anodeProd: 'O₂↑ и H⁺', anodeEq: '2H₂O − 4e⁻ → O₂↑ + 4H⁺',
+          totalEq: '2CuSO₄ + 2H₂O → 2Cu↓ + O₂↑ + 2H₂SO₄', note: 'Среда становится кислой (pH < 7).',
+          cationLabel: 'Cu²⁺', anionLabel: 'SO₄²⁻', cathodeEffect: 'copper', anodeEffect: 'gas',
+          stages: [
+            'Исходное вещество: голубой раствор CuSO₄ и молекулы H₂O.',
+            'Растворение и диссоциация: ионы Cu²⁺ и SO₄²⁻ окружены водой.',
+            'Движение ионов: Cu²⁺ идёт к катоду (−), SO₄²⁻ к аноду (+).',
+            'Разрядка: медь осаждается на катоде; на аноде вместо SO₄²⁻ окисляется H₂O → O₂↑.'
+          ]
+        },
+        {
+          id: 'sol_cuso4_cu', label: 'CuSO₄ (Cu-анод)', title: 'Электролиз CuSO₄ (медные электроды)',
+          electrodes: 'Активный Cu-анод', liquidColor: '#bae6fd', surfaceColor: '#38bdf8', isMelt: false, isActiveAnode: true,
+          cathodeDischargesWater: false, anodeDischargesWater: false,
+          dissociation: 'CuSO₄ → Cu²⁺ + SO₄²⁻  (+ H₂O)',
+          cathodeProd: 'Cu↓', cathodeEq: 'Cu²⁺ + 2e⁻ → Cu⁰↓',
+          anodeProd: 'Cu²⁺ (раств.)', anodeEq: 'Cu⁰ − 2e⁻ → Cu²⁺',
+          totalEq: 'Cu (анод) → Cu (катод)', note: 'Рафинирование меди: концентрация Cu²⁺ постоянна.',
+          cationLabel: 'Cu²⁺', anionLabel: 'SO₄²⁻', cathodeEffect: 'copper', anodeEffect: 'dissolve',
+          stages: [
+            'Исходное вещество: раствор CuSO₄ и два медных электрода.',
+            'Растворение и диссоциация: ионы Cu²⁺, SO₄²⁻ и молекулы H₂O.',
+            'Движение ионов: Cu²⁺ к катоду (−), SO₄²⁻ к аноду (+).',
+            'Разрядка: на катоде растёт слой меди, а медный анод растворяется в Cu²⁺.'
+          ]
+        }
+      ]
+    };
+
+    const PRACTICE_TASKS = [
+      {
+        id: 'p_nacl_sol', title: 'NaCl — водный раствор (C)', env: 'Водный раствор', elec: 'Инертные (C)',
+        isMelt: false, liquidColor: '#e0f2fe', cation: 'Na⁺', anion: 'Cl⁻', catFx: 'gas', anFx: 'gas',
+        allParticles: ['Na⁺', 'Cl⁻', 'H₂O', 'Cu²⁺', 'SO₄²⁻'], correctParticles: ['Na⁺', 'Cl⁻', 'H₂O'],
+        cathodeOpts: ['2H₂O + 2e⁻ → H₂↑ + 2OH⁻', 'Na⁺ + e⁻ → Na⁰', 'Cu²⁺ + 2e⁻ → Cu⁰'],
+        correctCat: 0,
+        anodeOpts: ['2Cl⁻ − 2e⁻ → Cl₂↑', '2H₂O − 4e⁻ → O₂↑ + 4H⁺', 'Cu⁰ − 2e⁻ → Cu²⁺'],
+        correctAn: 0,
+        equations: ['2NaCl → 2Na + Cl₂↑', '2NaCl + 2H₂O → H₂↑ + Cl₂↑ + 2NaOH', '2H₂O → 2H₂↑ + O₂↑'],
+        correctEq: 1,
+        hint: 'Na⁺ не восстанавливается в воде → H₂↑. Cl⁻ (бескислородный) окисляется сам → Cl₂↑.'
+      },
+      {
+        id: 'p_cuso4_inert', title: 'CuSO₄ — водный раствор (C)', env: 'Водный раствор', elec: 'Инертные (C)',
+        isMelt: false, liquidColor: '#bae6fd', cation: 'Cu²⁺', anion: 'SO₄²⁻', catFx: 'copper', anFx: 'gas',
+        allParticles: ['Cu²⁺', 'SO₄²⁻', 'H₂O', 'Na⁺'], correctParticles: ['Cu²⁺', 'SO₄²⁻', 'H₂O'],
+        cathodeOpts: ['2H₂O + 2e⁻ → H₂↑ + 2OH⁻', 'Cu²⁺ + 2e⁻ → Cu⁰↓'],
+        correctCat: 1,
+        anodeOpts: ['2H₂O − 4e⁻ → O₂↑ + 4H⁺', 'SO₄²⁻ − 2e⁻ → SO₂ + O₂'],
+        correctAn: 0,
+        equations: ['2CuSO₄ + 2H₂O → 2Cu↓ + O₂↑ + 2H₂SO₄', 'CuSO₄ → Cu + O₂ + S'],
+        correctEq: 0,
+        hint: 'Cu²⁺ малоактивен (оседает Cu). SO₄²⁻ не окисляется → окисляется H₂O.'
+      },
+      {
+        id: 'p_nacl_melt', title: 'NaCl — расплав (C)', env: 'Расплав (без H₂O)', elec: 'Инертные (C)',
+        isMelt: true, liquidColor: '#fed7aa', cation: 'Na⁺', anion: 'Cl⁻', catFx: 'metal', anFx: 'gas',
+        allParticles: ['Na⁺', 'Cl⁻', 'H₂O', 'OH⁻'], correctParticles: ['Na⁺', 'Cl⁻'],
+        cathodeOpts: ['2H₂O + 2e⁻ → H₂↑ + 2OH⁻', 'Na⁺ + e⁻ → Na⁰'],
+        correctCat: 1,
+        anodeOpts: ['2Cl⁻ − 2e⁻ → Cl₂↑', '2H₂O − 4e⁻ → O₂↑ + 4H⁺'],
+        correctAn: 0,
+        equations: ['2NaCl → 2Na + Cl₂↑', '2NaCl + 2H₂O → H₂↑ + Cl₂↑ + 2NaOH'],
+        correctEq: 0,
+        hint: 'Воды нет! Разряжаются только Na⁺ и Cl⁻.'
+      }
+    ];
+
+    const S = 'Один ответ', MU = 'Несколько ответов', C = 'Соответствие';
+    const TEST_QUESTIONS = [
+      { type: 'single', tag: S, q: 'В чём суть электролиза?',
+        options: ['Химическая реакция сама создаёт электрический ток', 'Электрический ток вызывает окислительно-восстановительную реакцию на электродах', 'Ток разрывает вещество на ионы, после чего реакция прекращается', 'Ионы обмениваются местами без передачи электронов'],
+        correct: 1, exp: 'Энергия источника тока заставляет идти реакцию, которая сама не идёт. Ионы образуются при плавлении или растворении, а не под действием тока.' },
+      { type: 'multi', tag: MU, q: 'Какие утверждения о катоде при электролизе верны?',
+        options: ['Он подключён к «−» источника тока', 'На нём идёт окисление', 'К нему движутся катионы', 'На нём частицы принимают электроны', 'Он всегда растворяется'],
+        correct: [0, 2, 3], exp: 'Катод при электролизе заряжен отрицательно: к нему идут катионы, и на нём происходит восстановление.' },
+      { type: 'match', tag: C, q: 'Кто переносит заряд в разных частях цепи и что происходит на границах?',
+        left: ['Металлические провода', 'Расплав или раствор', 'Поверхность катода', 'Поверхность анода'],
+        options: ['Частицы отдают электроны', 'Движутся электроны', 'Движутся ионы', 'Частицы принимают электроны'],
+        correct: [1, 2, 3, 0], exp: 'Электроны идут только по проводам и электродам, в жидкости заряд переносят ионы.' },
+      { type: 'single', tag: S, q: 'Почему твёрдый NaCl не подвергается электролизу, а расплавленный подвергается?',
+        options: ['В твёрдом NaCl нет ионов', 'При плавлении появляются свободные электроны', 'В твёрдом NaCl ионы есть, но не могут перемещаться', 'Расплав захватывает воду из воздуха'],
+        correct: 2, exp: 'Ионы есть и в кристалле, но они закреплены в решётке. При плавлении они становятся подвижными.' },
+      { type: 'match', tag: C, q: 'Соотнесите электролит (инертные электроды) и продукты электролиза.',
+        left: ['Расплав NaCl', 'Раствор NaCl', 'Раствор CuSO₄', 'Раствор Na₂SO₄'],
+        options: ['Cu и O₂', 'H₂ и O₂', 'Na и Cl₂', 'H₂ и Cl₂'],
+        correct: [2, 3, 0, 1], exp: 'В расплаве разряжаются ионы соли. В растворе вода может восстанавливаться вместо Na⁺ и окисляться вместо SO₄²⁻.' },
+      { type: 'single', tag: S, q: 'Почему при электролизе водного раствора NaCl не получается металлический натрий?',
+        options: ['Вода восстанавливается легче, чем ионы Na⁺', 'Ионы Na⁺ движутся к аноду', 'Ионы Na⁺ в растворе не имеют заряда', 'Натрий выделяется в виде газа'],
+        correct: 0, exp: 'На катоде идёт 2H₂O + 2e⁻ → H₂↑ + 2OH⁻, а ионы Na⁺ остаются в растворе.' },
+      { type: 'multi', tag: MU, q: 'Что происходит при электролизе раствора CuSO₄ с медными электродами?',
+        options: ['Масса анода уменьшается', 'На аноде выделяется кислород', 'На катоде осаждается медь', 'Раствор быстро обесцвечивается', 'Концентрация Cu²⁺ почти не меняется'],
+        correct: [0, 2, 4], exp: 'Сколько меди переходит в раствор с анода, столько же примерно осаждается на катоде.' },
+      { type: 'multi', tag: MU, q: 'В каких случаях среда у электрода или во всём растворе может измениться так, как указано (инертные электроды)?',
+        options: ['Раствор KCl: у катода становится щелочной', 'Раствор CuSO₄: становится кислой', 'Раствор AgNO₃: становится щелочной', 'Раствор NaCl: у катода становится кислой'],
+        correct: [0, 1], exp: 'Восстановление воды даёт OH⁻, окисление воды даёт H⁺. В растворе AgNO₃ окисляется вода, поэтому среда кислая.' },
+      { type: 'match', tag: C, q: 'Соотнесите процесс на электроде и полуреакцию.',
+        left: ['Окисление хлорид-ионов', 'Восстановление воды', 'Окисление воды', 'Растворение медного анода'],
+        options: ['2H₂O − 4e⁻ → O₂ + 4H⁺', 'Cu − 2e⁻ → Cu²⁺', '2Cl⁻ − 2e⁻ → Cl₂', '2H₂O + 2e⁻ → H₂ + 2OH⁻'],
+        correct: [2, 3, 0, 1], exp: 'При окислении частица отдаёт электроны, при восстановлении принимает.' },
+      { type: 'single', tag: S, q: 'Как связаны электроны на катоде и аноде за одно и то же время?',
+        options: ['Катод отдаёт частицам больше электронов, чем получает анод', 'Число принятых на катоде электронов равно числу отданных на аноде', 'Электроны проходят через раствор и возвращаются на катод', 'Электроны расходуются только на катоде'],
+        correct: 1, exp: 'Заряд сохраняется: поэтому в суммарном уравнении электроны полуреакций уравнивают и они сокращаются.' }
+    ];
+
+    // ===================== TABS =====================
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const tabPanels = document.querySelectorAll('.tab-panel');
+    tabBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        tabBtns.forEach(b => b.className = 'tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-600 hover:text-slate-900');
+        btn.className = 'tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all bg-white text-blue-700 shadow-sm';
+        tabPanels.forEach(p => p.classList.add('hidden'));
+        document.getElementById('tab-' + btn.dataset.tab).classList.remove('hidden');
+      });
+    });
+
+    // ===================== TAB 2: LEARN =====================
+    let learnMode = 'melt', currentExample = LEARN_DATA.melt[0], currentStage = 0, autoTimer = null;
+
+    function stopAuto() {
+      if (autoTimer) { clearInterval(autoTimer); autoTimer = null; document.getElementById('stage-auto').textContent = '▶ Авто'; }
+    }
+
+    function renderLearnExamples() {
+      const c = document.getElementById('learn-examples');
+      c.innerHTML = '';
+      LEARN_DATA[learnMode].forEach(ex => {
+        const b = document.createElement('button');
+        const active = ex.id === currentExample.id;
+        b.className = `px-3 py-1.5 rounded-lg text-sm font-bold border transition ${active ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}`;
+        b.textContent = ex.label;
+        b.onclick = () => { stopAuto(); currentExample = ex; currentStage = 0; renderLearnExamples(); renderLearnState(); };
+        c.appendChild(b);
+      });
+    }
+
+    function renderStageChain() {
+      const names = currentExample.isMelt
+        ? ['1. Вещество', '2. Плавление и диссоциация', '3. Движение ионов', '4. Разрядка ионов']
+        : ['1. Вещество + H₂O', '2. Растворение и диссоциация', '3. Движение ионов', '4. Разрядка ионов'];
+      const chain = document.getElementById('stage-chain');
+      chain.innerHTML = '';
+      names.forEach((name, idx) => {
+        const b = document.createElement('button');
+        const active = idx === currentStage;
+        const done = idx < currentStage;
+        b.className = `px-3 py-2 rounded-xl text-left text-xs md:text-sm font-bold border transition ${
+          active
+            ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+            : done
+              ? 'bg-blue-50 text-blue-800 border-blue-200 hover:bg-blue-100'
+              : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+        }`;
+        b.textContent = name;
+        b.onclick = () => {
+          stopAuto();
+          currentStage = idx;
+          renderLearnState();
+        };
+        chain.appendChild(b);
+      });
+    }
+
+    // ===================== РИСУНОК ЭЛЕКТРОЛИЗЁРА =====================
+    function E(tag, attrs, parent) {
+      const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const k in attrs) el.setAttribute(k, attrs[k]);
+      if (parent) parent.appendChild(el);
+      return el;
+    }
+    const T = (p, x, y, s, a = {}) => { E('text', { x, y, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: '#0f172a', ...a }, p).textContent = s; };
+    const A = (el, name, values, dur, begin = 0, extra = {}) => E('animate', { attributeName: name, values, dur: dur + 's', begin: begin + 's', repeatCount: 'indefinite', ...extra }, el);
+    const M = (el, values, dur, begin = 0) => E('animateTransform', { attributeName: 'transform', type: 'translate', values, dur: dur + 's', begin: begin + 's', repeatCount: 'indefinite' }, el);
+    function ion(p, x, y, label, color) {
+      const g = E('g', { transform: `translate(${x},${y})` }, p);
+      E('circle', { r: 13, fill: color }, g);
+      T(g, 0, 4, label, { fill: '#fff', 'font-size': label.length > 3 ? 9 : 11 });
+      return g;
+    }
+    function water(p, x, y) {
+      const g = E('g', { transform: `translate(${x},${y})` }, p);
+      [-6, 6].forEach(dx => E('circle', { cx: dx, cy: 5, r: 4, fill: '#fff', stroke: '#64748b' }, g));
+      E('circle', { r: 6.5, fill: '#dc2626' }, g);
+      return g;
+    }
+    // ион или молекула подходит к электроду и там разряжается
+    function go(el, from, to, dur, begin, vanish) {
+      el.removeAttribute('transform');
+      M(el, `${from};${to};${to}`, dur, begin);
+      if (vanish) A(el, 'opacity', '1;1;0', dur, begin);
+    }
+    function bubbles(p, xs, y0, y1, n, fill) {
+      for (let i = 0; i < n; i++) {
+        const x = xs[i % xs.length] + (i * 7) % 9 - 4;
+        const c = E('circle', { cx: x, cy: y0, r: 3 + i % 3, fill, stroke: '#475569', opacity: 0 }, p);
+        const b = (i * 2.2 / n).toFixed(2);
+        A(c, 'cy', `${y0 - (i % 4) * 22};${y1}`, 2.2, b);
+        A(c, 'opacity', '0;1;1;0', 2.2, b);
+      }
+    }
+
+    function drawCell(svg, ex, stage) {
+      svg.innerHTML = '';
+      svg.setAttribute('viewBox', '0 0 640 350');
+      const al = ex.id === 'melt_al2o3', melt = ex.isMelt, on = stage >= 2, run = stage === 3;
+      const cu = ex.cathodeEffect === 'copper', active = !!ex.isActiveAnode;
+      const g = E('g', {}, svg);
+      const wires = al ? ['M285 30 H60 V292 H105', 'M355 30 H425 V60 H215 V100 M425 60 V100'] : ['M285 30 H180 V75', 'M460 75 V30 H355'];
+
+      // сосуд
+      if (al) {
+        E('path', { d: 'M90 135 V315 H550 V135 H525 V285 H115 V135Z', fill: '#64748b' }, g);
+        E('path', { d: 'M102 140 V302 H538 V140 H525 V285 H115 V140Z', fill: '#1f2937' }, g);
+        E('rect', { x: 115, y: 140, width: 410, height: 145, fill: '#fb923c', 'fill-opacity': 0.55 }, g);
+        T(g, 320, 298, 'K (−): угольная футеровка дна', { fill: '#fff' });
+      } else {
+        const liq = E('rect', { x: 104, y: 122, width: 432, height: 180, rx: 14, fill: melt ? '#fb923c' : (ex.cationLabel === 'Cu²⁺' ? '#0ea5e9' : '#bae6fd'), 'fill-opacity': 0.4 }, g);
+        if (run && cu && !active) A(liq, 'fill-opacity', '0.45;0.12', 14, 0, { repeatCount: 1, fill: 'freeze' });
+        E('path', { d: 'M100 85 V285 Q100 306 121 306 H519 Q540 306 540 285 V85', fill: 'none', stroke: melt ? '#78716c' : '#94a3b8', 'stroke-width': melt ? 10 : 4 }, g);
+        E('path', { d: 'M114 135 V278', stroke: '#fff', 'stroke-width': 5, 'stroke-linecap': 'round', opacity: 0.7 }, g);
+        if (melt) for (let x = 190; x <= 450; x += 52) {
+          const f = E('path', { d: `M${x} 334 q-14 -10 0 -23 q14 13 0 23`, fill: '#f97316' }, g);
+          A(f, 'opacity', '1;0.5;1', 0.5, x % 7 / 10);
+        }
+      }
+      // провода, источник тока, электроны
+      wires.forEach(d => E('path', { d, fill: 'none', stroke: '#b45309', 'stroke-width': 3 }, g));
+      E('rect', { x: 278, y: 6, width: 84, height: 46, rx: 6, fill: '#334155' }, g);
+      T(g, 298, 36, '−', { fill: '#93c5fd', 'font-size': 20 });
+      T(g, 342, 36, '+', { fill: '#fca5a5', 'font-size': 20 });
+      T(g, 320, 18, on ? 'ток идёт' : 'выключен', { fill: '#fff', 'font-size': 9 });
+      if (on) {
+        const paths = al ? [wires[0], 'M215 100 V60 H425 V30 H355'] : [wires[0], wires[1]];
+        paths.forEach(d => [0, 0.7, 1.4].forEach(b => {
+          const e = E('circle', { r: 5, fill: '#facc15', stroke: '#854d0e' }, g);
+          E('animateMotion', { path: d, dur: '2.1s', begin: b + 's', repeatCount: 'indefinite' }, e);
+        }));
+        T(g, 230, 22, 'e⁻ →', { fill: '#854d0e' });
+        T(g, 410, 22, 'e⁻ →', { fill: '#854d0e' });
+      }
+      // электроды
+      if (al) {
+        [175, 385].forEach(x => {
+          E('rect', { x, y: 100, width: 80, height: 90, rx: 4, fill: '#374151' }, g);
+          T(g, x + 40, 125, 'C, A (+)', { fill: '#fff' });
+        });
+      } else {
+        const col = active ? '#c2670c' : '#374151';
+        E('rect', { x: 165, y: 75, width: 30, height: 195, rx: 4, fill: col }, g);
+        const an = E('rect', { x: 445, y: 75, width: 30, height: 195, rx: 4, fill: col }, g);
+        if (run && active) { A(an, 'width', '30;14', 14, 0, { repeatCount: 1, fill: 'freeze' }); A(an, 'x', '445;453', 14, 0, { repeatCount: 1, fill: 'freeze' }); }
+        T(g, 140, 85, 'K (−)'); T(g, 502, 85, 'A (+)');
+      }
+
+      const cat = ex.cationLabel, an = ex.anionLabel, blue = '#2563eb', red = '#be123c';
+      if (stage === 0) {
+        for (let i = 0; i < 15; i++) E('circle', { cx: 272 + (i % 5) * 22, cy: 230 + Math.floor(i / 5) * 20, r: 11, fill: i % 2 ? red : blue }, g);
+        T(g, 316, 216, 'кристаллы (твёрдое вещество)');
+      }
+      if (!melt) [[225, 150], [300, 180], [390, 145], [255, 285], [420, 280], [130, 200], [510, 215], [345, 290]].forEach(([x, y], i) => {
+        M(water(g, x, y), `${x},${y};${x + 7},${y - 6};${x},${y}`, 2.5 + i % 3 / 2);
+      });
+
+      // ионы
+      const cats = al ? [[290, 190], [350, 225]] : [[270, 165], [320, 220], [280, 265]];
+      const ans = al ? [[280, 215], [330, 170], [365, 205]] : [[370, 165], [340, 250], [395, 220]];
+      if (stage > 0) {
+        cats.forEach(([x, y], i) => {
+          const el = ion(g, x, y, cat, blue);
+          const to = al ? `${x},256` : `210,${y}`;
+          if (stage === 1 || (run && ex.cathodeDischargesWater)) {
+            const x0 = run ? 225 : x;
+            M(el, `${x0},${y};${x0 + 10},${y - 9};${x0},${y}`, 2.4, i * 0.3);
+          } else go(el, `${x},${y}`, to, 3, i * 0.8, run);
+        });
+        ans.forEach(([x, y], i) => {
+          const el = ion(g, x, y, an, red);
+          const to = al ? `${i % 2 ? 420 : 225},200` : `430,${y}`;
+          if (stage === 1 || (run && (active || ex.anodeDischargesWater))) {
+            const x0 = run ? 415 : x;
+            M(el, `${x0},${y};${x0 - 10},${y + 9};${x0},${y}`, 2.4, i * 0.3);
+          } else go(el, `${x},${y}`, to, 3, i * 0.8, run);
+        });
+      }
+      if (!run) {
+        T(svg, 320, 347, ['Ток выключен: ионы связаны в кристалле', 'Ионы свободны и движутся хаотично', 'Катионы (+) идут к катоду, анионы (−) к аноду', ''][stage]);
+        return;
+      }
+
+      // что происходит на катоде
+      if (al) {
+        const pool = E('rect', { x: 115, y: 283, width: 410, height: 2, fill: '#cbd5e1' }, g);
+        A(pool, 'y', '283;265', 10, 0, { repeatCount: 1, fill: 'freeze' });
+        A(pool, 'height', '2;20', 10, 0, { repeatCount: 1, fill: 'freeze' });
+        T(g, 320, 281, 'жидкий Al');
+        bubbles(g, [172, 260, 380, 468], 192, 135, 12, '#f8fafc');
+        T(g, 130, 122, 'CO₂ ↑'); T(g, 515, 122, 'CO₂ ↑');
+        return;
+      }
+      if (ex.cathodeDischargesWater) {
+        [150, 235].forEach((y, i) => go(water(g, 0, 0), `250,${y}`, `203,${y}`, 2.4, i * 1.2, true));
+        bubbles(g, [159, 201], 255, 122, 14, '#fff');
+        [180, 250].forEach((y, i) => go(ion(g, 0, 0, 'OH⁻', '#7c3aed'), `208,${y}`, `262,${y + 15}`, 3.5, i * 1.5));
+        T(g, 135, 112, 'H₂ ↑');
+      } else if (cu) {
+        const dep = E('rect', { x: 165, y: 125, width: 30, height: 145, rx: 5, fill: '#ea580c' }, g);
+        A(dep, 'x', '165;154', 14, 0, { repeatCount: 1, fill: 'freeze' });
+        A(dep, 'width', '30;52', 14, 0, { repeatCount: 1, fill: 'freeze' });
+        T(g, 135, 112, 'Cu ↓');
+      } else {
+        [0, 1, 2].forEach(i => {
+          const d = E('circle', { cx: 200, cy: 230, r: 7, fill: '#cbd5e1', stroke: '#475569' }, g);
+          A(d, 'cy', '240;124', 3, i);
+        });
+        E('ellipse', { cx: 140, cy: 123, rx: 30, ry: 7, fill: '#cbd5e1', stroke: '#475569' }, g);
+        T(g, 135, 108, 'жидкий Na всплывает');
+        E('path', { d: 'M232 90 V190', stroke: '#57534e', 'stroke-width': 5, 'stroke-dasharray': '10 3' }, g);
+      }
+      // что происходит на аноде
+      if (active) {
+        [160, 215].forEach((y, i) => go(ion(g, 0, 0, cat, blue), `445,${y}`, `375,${y + 10}`, 3.5, i * 1.5));
+        T(g, 515, 112, 'Cu → Cu²⁺');
+      } else if (ex.anodeDischargesWater) {
+        [150, 235].forEach((y, i) => go(water(g, 0, 0), `390,${y}`, `437,${y}`, 2.4, i * 1.2, true));
+        bubbles(g, [439, 481], 255, 122, 7, '#fff');
+        [180, 250].forEach((y, i) => go(ion(g, 0, 0, 'H⁺', '#ca8a04'), `432,${y}`, `378,${y + 15}`, 3.5, i * 1.5));
+        T(g, 505, 112, 'O₂ ↑');
+      } else {
+        bubbles(g, [439, 481], 255, 122, 14, '#d9f99d');
+        T(g, 505, 112, 'Cl₂ ↑');
+      }
+    }
+
+    function renderSvgCell() {
+      drawCell(document.getElementById('cell-svg'), currentExample, currentStage);
+    }
+
+    function renderLearnState() {
+      document.getElementById('cell-title').textContent = currentExample.title;
+      document.getElementById('cell-electrode-badge').textContent = currentExample.electrodes;
+      renderStageChain();
+      renderSvgCell();
+
+      document.getElementById('info-stage-label').textContent = `Стадия ${currentStage + 1} из 4`;
+      document.getElementById('info-stage-desc').textContent = currentExample.stages[currentStage];
+
+      // Progressive reveal!
+      document.getElementById('info-dissociation').textContent = currentStage >= 1 ? currentExample.dissociation : 'Раскроется на стадии 2 (диссоциация)';
+      document.getElementById('card-dissociation').classList.toggle('opacity-50', currentStage < 1);
+
+      const showRx = currentStage >= 3;
+      document.getElementById('info-cathode-prod').textContent = showRx ? currentExample.cathodeProd : '—';
+      document.getElementById('info-cathode-eq').textContent = showRx ? currentExample.cathodeEq : 'Раскроется на стадии 4 (разрядка)';
+      document.getElementById('info-anode-prod').textContent = showRx ? currentExample.anodeProd : '—';
+      document.getElementById('info-anode-eq').textContent = showRx ? currentExample.anodeEq : 'Раскроется на стадии 4 (разрядка)';
+      document.getElementById('info-total-eq').textContent = showRx ? currentExample.totalEq : 'Раскроется на стадии 4';
+      document.getElementById('info-note').textContent = showRx ? currentExample.note : '';
+
+      ['card-cathode', 'card-anode', 'card-total'].forEach(id => {
+        document.getElementById(id).classList.toggle('opacity-50', !showRx);
+      });
+    }
+
+    document.getElementById('learn-mode-melt').onclick = () => {
+      stopAuto(); learnMode = 'melt'; currentExample = LEARN_DATA.melt[0]; currentStage = 0;
+      document.getElementById('learn-mode-melt').className = 'learn-mode-btn px-3.5 py-1.5 rounded-lg text-sm font-bold transition bg-white text-orange-700 shadow-sm';
+      document.getElementById('learn-mode-sol').className = 'learn-mode-btn px-3.5 py-1.5 rounded-lg text-sm font-bold transition text-slate-600 hover:text-slate-900';
+      renderLearnExamples(); renderLearnState();
+    };
+    document.getElementById('learn-mode-sol').onclick = () => {
+      stopAuto(); learnMode = 'sol'; currentExample = LEARN_DATA.sol[0]; currentStage = 0;
+      document.getElementById('learn-mode-sol').className = 'learn-mode-btn px-3.5 py-1.5 rounded-lg text-sm font-bold transition bg-white text-sky-700 shadow-sm';
+      document.getElementById('learn-mode-melt').className = 'learn-mode-btn px-3.5 py-1.5 rounded-lg text-sm font-bold transition text-slate-600 hover:text-slate-900';
+      renderLearnExamples(); renderLearnState();
+    };
+    document.getElementById('stage-prev').onclick = () => { stopAuto(); if (currentStage > 0) { currentStage--; renderLearnState(); } };
+    document.getElementById('stage-next').onclick = () => { stopAuto(); if (currentStage < 3) { currentStage++; renderLearnState(); } };
+    document.getElementById('stage-reset').onclick = () => { stopAuto(); currentStage = 0; renderLearnState(); };
+    document.getElementById('stage-auto').onclick = () => {
+      if (autoTimer) { stopAuto(); return; }
+      currentStage = 0; renderLearnState();
+      document.getElementById('stage-auto').textContent = '⏸ Стоп';
+      autoTimer = setInterval(() => { if (currentStage < 3) { currentStage++; renderLearnState(); } else stopAuto(); }, 1800);
+    };
+
+    // ===================== TAB 3: PRACTICE =====================
+    const pracSelect = document.getElementById('prac-select');
+    PRACTICE_TASKS.forEach(t => { const o = document.createElement('option'); o.value = t.id; o.textContent = t.title; pracSelect.appendChild(o); });
+    let curPrac = PRACTICE_TASKS[0], pracRunning = false;
+
+    function drawPracCell(running) {
+      const id = { p_nacl_sol: 'sol_nacl', p_cuso4_inert: 'sol_cuso4_inert', p_nacl_melt: 'melt_nacl' }[curPrac.id];
+      const ex = [...LEARN_DATA.melt, ...LEARN_DATA.sol].find(e => e.id === id);
+      drawCell(document.getElementById('prac-svg'), ex, running ? 3 : 1);
+    }
+
+    function loadPrac() {
+      curPrac = PRACTICE_TASKS.find(t => t.id === pracSelect.value) || PRACTICE_TASKS[0];
+      pracRunning = false;
+      document.getElementById('prac-env').textContent = curPrac.env;
+      document.getElementById('prac-elec').textContent = curPrac.elec;
+      document.getElementById('prac-hint').textContent = curPrac.hint;
+      document.getElementById('prac-hint').classList.add('hidden');
+      document.getElementById('prac-feedback').classList.add('hidden');
+      drawPracCell(false);
+
+      const pw = document.getElementById('prac-particles'); pw.innerHTML = '';
+      curPrac.allParticles.forEach(p => {
+        const l = document.createElement('label');
+        l.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-sm font-bold text-slate-800 cursor-pointer';
+        l.innerHTML = `<input type="checkbox" value="${p}" class="prac-pt w-4 h-4"> ${p}`;
+        pw.appendChild(l);
+      });
+
+      const cs = document.getElementById('prac-cathode'); cs.innerHTML = '<option value="">— выберите —</option>';
+      curPrac.cathodeOpts.forEach((o, i) => { const op = document.createElement('option'); op.value = i; op.textContent = o; cs.appendChild(op); });
+      const as = document.getElementById('prac-anode'); as.innerHTML = '<option value="">— выберите —</option>';
+      curPrac.anodeOpts.forEach((o, i) => { const op = document.createElement('option'); op.value = i; op.textContent = o; as.appendChild(op); });
+
+      const ew = document.getElementById('prac-equations'); ew.innerHTML = '';
+      curPrac.equations.forEach((eq, i) => {
+        const l = document.createElement('label');
+        l.className = 'flex items-center gap-2.5 p-2.5 rounded-xl bg-white border border-slate-200 text-sm font-mono font-bold text-slate-800 cursor-pointer';
+        l.innerHTML = `<input type="radio" name="prac-eq" value="${i}" class="w-4 h-4"> <span>${eq}</span>`;
+        ew.appendChild(l);
+      });
+    }
+
+    pracSelect.onchange = loadPrac;
+    document.getElementById('prac-run-btn').onclick = () => { pracRunning = true; drawPracCell(true); };
+    document.getElementById('prac-hint-btn').onclick = () => document.getElementById('prac-hint').classList.toggle('hidden');
+    document.getElementById('prac-reset-btn').onclick = loadPrac;
+    document.getElementById('prac-check-btn').onclick = () => {
+      const checked = Array.from(document.querySelectorAll('.prac-pt:checked')).map(c => c.value).sort();
+      const ptOk = JSON.stringify(checked) === JSON.stringify([...curPrac.correctParticles].sort());
+      const cOk = document.getElementById('prac-cathode').value === String(curPrac.correctCat);
+      const aOk = document.getElementById('prac-anode').value === String(curPrac.correctAn);
+      const eqSel = document.querySelector('input[name="prac-eq"]:checked');
+      const eOk = eqSel && Number(eqSel.value) === curPrac.correctEq;
+      const fb = document.getElementById('prac-feedback');
+      fb.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-900', 'bg-amber-50', 'border-amber-200', 'text-amber-900');
+      if (ptOk && cOk && aOk && eOk) {
+        fb.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-900');
+        fb.innerHTML = '<strong>Отлично! Всё верно.</strong>';
+      } else {
+        fb.classList.add('bg-amber-50', 'border-amber-200', 'text-amber-900');
+        fb.innerHTML = '<strong>Есть ошибки.</strong> Проверьте частицы, полуреакции на электродах и итоговое уравнение.';
+      }
+    };
+
+    // ===================== TAB 4: TEST =====================
+    let qIdx = 0, score = 0, answered = false;
+
+    function renderTestQ() {
+      answered = false;
+      const q = TEST_QUESTIONS[qIdx];
+      document.getElementById('test-progress-text').textContent = `Вопрос ${qIdx + 1} из ${TEST_QUESTIONS.length}`;
+      document.getElementById('test-progress-bar').style.width = `${((qIdx + 1) / TEST_QUESTIONS.length) * 100}%`;
+      document.getElementById('test-score-badge').textContent = `Баллы: ${score}`;
+      document.getElementById('test-q-tag').textContent = q.tag;
+      document.getElementById('test-q-text').textContent = q.q;
+      document.getElementById('test-explanation').classList.add('hidden');
+      document.getElementById('test-next-btn').classList.add('hidden');
+
+      const opts = document.getElementById('test-options'); opts.innerHTML = '';
+      const checkBtn = document.getElementById('test-check-multi-btn');
+
+      if (q.type === 'single') {
+        checkBtn.classList.add('hidden');
+        q.options.forEach((o, i) => {
+          const b = document.createElement('button');
+          b.className = 'text-left px-4 py-3 rounded-xl border border-slate-200 bg-white hover:bg-blue-50 text-sm md:text-base font-semibold text-slate-800 transition';
+          b.textContent = o;
+          b.onclick = () => finishQ(i === q.correct, q.exp);
+          opts.appendChild(b);
+        });
+      } else if (q.type === 'multi') {
+        checkBtn.classList.remove('hidden');
+        q.options.forEach((o, i) => {
+          const l = document.createElement('label');
+          l.className = 'flex items-center gap-3 px-4 py-3 rounded-xl border border-slate-200 bg-white hover:bg-blue-50 text-sm md:text-base font-semibold text-slate-800 cursor-pointer';
+          l.innerHTML = `<input type="checkbox" value="${i}" class="t-multi w-4 h-4"> <span>${o}</span>`;
+          opts.appendChild(l);
+        });
+        checkBtn.onclick = () => {
+          const sel = Array.from(document.querySelectorAll('.t-multi:checked')).map(c => Number(c.value)).sort();
+          finishQ(JSON.stringify(sel) === JSON.stringify([...q.correct].sort()), q.exp);
+        };
+      } else if (q.type === 'match') {
+        checkBtn.classList.remove('hidden');
+        q.left.forEach(name => {
+          const row = document.createElement('label');
+          row.className = 'grid grid-cols-1 md:grid-cols-2 items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm md:text-base font-semibold text-slate-800';
+          row.innerHTML = `<span>${name}</span><select class="t-match w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="">— выберите —</option>${q.options.map((o, i) => `<option value="${i}">${o}</option>`).join('')}</select>`;
+          opts.appendChild(row);
+        });
+        checkBtn.onclick = () => {
+          const sel = [...document.querySelectorAll('.t-match')];
+          if (sel.some(x => x.value === '')) return;
+          sel.forEach((x, i) => {
+            const ok = Number(x.value) === q.correct[i];
+            x.disabled = true;
+            x.style.borderColor = ok ? '#059669' : '#e11d48';
+          });
+          const key = q.left.map((n, i) => `${n}: ${q.options[q.correct[i]]}`).join('; ');
+          finishQ(sel.every((x, i) => Number(x.value) === q.correct[i]), `${q.exp}<br>Правильно: ${key}.`);
+        };
+      }
+    }
+
+    function finishQ(ok, expText) {
+      if (answered) return;
+      answered = true;
+      document.getElementById('test-check-multi-btn').classList.add('hidden');
+      const exp = document.getElementById('test-explanation');
+      exp.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-900', 'bg-rose-50', 'border-rose-200', 'text-rose-900');
+      if (ok) {
+        score++;
+        document.getElementById('test-score-badge').textContent = `Баллы: ${score}`;
+        exp.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-900');
+        exp.innerHTML = `<strong>Верно!</strong> ${expText}`;
+      } else {
+        exp.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-900');
+        exp.innerHTML = `<strong>Неверно.</strong> ${expText}`;
+      }
+      document.getElementById('test-next-btn').textContent = qIdx < TEST_QUESTIONS.length - 1 ? 'Следующий вопрос →' : 'Результат';
+      document.getElementById('test-next-btn').classList.remove('hidden');
+    }
+
+    document.getElementById('test-next-btn').onclick = () => {
+      if (qIdx < TEST_QUESTIONS.length - 1) { qIdx++; renderTestQ(); }
+      else {
+        document.getElementById('test-question-view').classList.add('hidden');
+        document.getElementById('test-result-view').classList.remove('hidden');
+        document.getElementById('test-final-score').textContent = `${score}/${TEST_QUESTIONS.length}`;
+        document.getElementById('test-final-title').textContent = score >= 9 ? 'Отличный результат!' : score >= 6 ? 'Хорошо, но есть пробелы' : 'Стоит повторить тему';
+        document.getElementById('test-final-desc').textContent = score >= 9 ? 'Суть электролиза вы понимаете.' : 'Пройдите опыты во вкладке «Обучение» и попробуйте ещё раз.';
+      }
+    };
+    document.getElementById('test-restart-btn').onclick = () => {
+      qIdx = 0; score = 0;
+      document.getElementById('test-result-view').classList.add('hidden');
+      document.getElementById('test-question-view').classList.remove('hidden');
+      renderTestQ();
+    };
+
+    // Init
+    renderLearnExamples(); renderLearnState(); loadPrac(); renderTestQ();
+  </script>
+</body>
+</html>
